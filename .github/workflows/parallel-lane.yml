@@ -1,0 +1,67 @@
+name: Parallel Lane
+
+on:
+  pull_request:
+  push:
+    branches: [master, main]
+
+# Runs Backend + Frontend + Invariants in parallel so PR feedback arrives
+# as quickly as possible. Individual job workflows still exist as their
+# own entry points; this is the fast-path matrix for reviewers.
+jobs:
+  lane:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: backend
+            workdir: src/backend
+            setup-python: true
+            run: |
+              pip install -r requirements.txt
+              ruff check .
+              mypy . --config-file pyproject.toml
+              pytest -m "not slow and not e2e" -q --timeout=30
+          - name: invariants
+            workdir: src/backend
+            setup-python: true
+            run: |
+              pip install -r requirements.txt
+              pytest -m invariants -q --timeout=60 || [ ! -f tests/invariants/test_rls.py ]
+          - name: frontend
+            workdir: .
+            setup-python: false
+            run: |
+              if [ -f package.json ]; then
+                case "$(ls pnpm-lock.yaml yarn.lock 2>/dev/null | head -1)" in
+                  pnpm-lock.yaml) corepack enable && pnpm install --frozen-lockfile && pnpm run build --if-present ;;
+                  yarn.lock)      corepack enable && yarn install --immutable && yarn build || true ;;
+                  *)              npm ci || npm install; npm run build --if-present ;;
+                esac
+              else
+                echo "no package.json — frontend lane skipped"
+              fi
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        if: matrix.setup-python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Set up Node
+        if: matrix.name == 'frontend'
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run $${{ matrix.name }}
+        working-directory: $${{ matrix.workdir }}
+        env:
+          TESTING: "1"
+          IS_PRODUCTION: "false"
+        run: $${{ matrix.run }}

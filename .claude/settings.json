@@ -1,0 +1,93 @@
+{
+  "$schema": "https://claude.com/schemas/claude-code-settings.json",
+  "permissions": {
+    "allow": [
+      "Bash(ruff *)",
+      "Bash(ruff format *)",
+      "Bash(mypy *)",
+      "Bash(pytest *)",
+      "Bash(pip install -r requirements.txt)",
+      "Bash(python -m pip install *)",
+      "Bash(python -m pytest *)",
+      "Bash(npm run *)",
+      "Bash(npm test)",
+      "Bash(npm ci)",
+      "Bash(pnpm run *)",
+      "Bash(hexa *)",
+      "Bash(gh issue *)",
+      "Bash(gh pr *)",
+      "Bash(gh api *)",
+      "Bash(git status)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git blame *)",
+      "Bash(git show *)",
+      "Bash(alembic upgrade *)",
+      "Bash(alembic revision *)",
+      "Bash(uv *)",
+      "Bash(python -m openpyxl *)",
+      "Bash(python -m pandas *)",
+      "Bash(npx korean-law-mcp *)",
+      "Bash(npm install -g korean-law-mcp)",
+      "Bash(pip install openpyxl *)",
+      "Bash(pip install pandas *)",
+      "Bash(pip install py-hanspell *)",
+      "Bash(pip install reportlab *)",
+      "Bash(python -c *)"
+    ],
+    "deny": [
+      "Bash(rm -rf *)",
+      "Bash(rm -r /*)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean -fd *)",
+      "Bash(git checkout -- *)",
+      "Bash(DROP *)",
+      "Bash(DELETE FROM *)",
+      "Bash(TRUNCATE *)",
+      "Bash(sudo *)",
+      "Bash(curl * | sh)",
+      "Bash(curl * | bash)",
+      "Bash(wget * | sh)",
+      "Bash(:(){ :|:& };:)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          { "type": "command", "command": "python .claude/hooks/pre_tool_use_guard.py" }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          { "type": "command", "command": "python .claude/hooks/post_write_validate.py" },
+          { "type": "command", "command": "python .claude/hooks/post_edit_ownership.py" }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python .claude/hooks/session_start_lock_cleanup.py" }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          { "type": "command", "command": "python .claude/hooks/post_session_archive.py" }
+        ]
+      }
+    ]
+  },
+  "statusLine": {
+    "type": "command",
+    "command": ".claude/hooks/statusline.sh"
+  }
+}

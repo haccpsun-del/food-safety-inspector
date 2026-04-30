@@ -1,0 +1,12 @@
+# 대용량/불필요 파일 컨텍스트 제외
+node_modules/
+.next/
+*.db
+*.sqlite
+*.log
+coverage/
+storage/
+data/
+*.min.js
+*.min.css
+*.map

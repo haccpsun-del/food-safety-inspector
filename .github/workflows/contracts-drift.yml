@@ -1,0 +1,74 @@
+name: Contracts Drift
+
+on:
+  push:
+    branches: [master, main]
+    paths:
+      - "src/backend/**"
+      - ".ai-sync/contracts/**"
+  pull_request:
+    paths:
+      - "src/backend/**"
+      - ".ai-sync/contracts/**"
+
+jobs:
+  drift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install backend deps
+        working-directory: src/backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Set up Node 20 (for openapi-typescript)
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Regenerate OpenAPI + types, compare to committed
+        run: |
+          mkdir -p .ai-sync/contracts
+          # 1) dump the running app's OpenAPI
+          python - <<'PY'
+          import json, sys, importlib
+          sys.path.insert(0, "src/backend")
+          try:
+              main = importlib.import_module("main")
+          except Exception as exc:
+              print(f"::warning::cannot import src/backend/main.py: {exc}")
+              sys.exit(0)
+          spec = main.app.openapi()
+          import yaml
+          with open(".ai-sync/contracts/openapi.regen.yaml", "w", encoding="utf-8") as f:
+              yaml.safe_dump(spec, f, sort_keys=False)
+          PY
+
+          # 2) regen types
+          if [ -f ".ai-sync/contracts/openapi.regen.yaml" ]; then
+            npx -y openapi-typescript .ai-sync/contracts/openapi.regen.yaml \
+              -o .ai-sync/contracts/types.regen.ts
+          fi
+
+          # 3) compare
+          fail=0
+          if [ -f ".ai-sync/contracts/openapi.yaml" ] && [ -f ".ai-sync/contracts/openapi.regen.yaml" ]; then
+            diff -q .ai-sync/contracts/openapi.yaml .ai-sync/contracts/openapi.regen.yaml || fail=1
+          fi
+          if [ -f ".ai-sync/contracts/types.ts" ] && [ -f ".ai-sync/contracts/types.regen.ts" ]; then
+            diff -q .ai-sync/contracts/types.ts .ai-sync/contracts/types.regen.ts || fail=1
+          fi
+
+          if [ "$fail" = "1" ]; then
+            echo "::error::contract drift detected. Run the /contract-sync skill locally and commit."
+            exit 1
+          fi

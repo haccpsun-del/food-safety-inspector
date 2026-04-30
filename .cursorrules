@@ -1,0 +1,21 @@
+# Cursor Rules — 식품위생 점검 시스템 프론트엔드 지침
+
+## 1. 경계 — 절대 규칙
+- ✅ 수정 가능: `app/**`
+- ❌ 수정 금지: `src/backend/**`, `packages/contracts/**`
+
+## 2. 코드 원칙
+- 모든 UI 텍스트는 한글
+- `packages/contracts/*.ts` 타입 참조 필수
+- `return null` 금지 → 빈 상태 UI 표시 (F1)
+- Empty State 필수 (F2)
+- 섹션 구조 유지 (F3)
+
+## 3. Cross-Agent Changelog
+- 작업 시작 전: `.ai-sync/changelog/BE_LATEST.md` 읽기
+- 작업 완료 후: `.ai-sync/changelog/FE_LATEST.md` 덮어쓰기
+
+## 4. 금지
+- `src/backend/` 코드 수정
+- `--force` push, `add -A`
+- `.env` / `*.db` / `*.key` 커밋

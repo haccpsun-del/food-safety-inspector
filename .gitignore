@@ -1,0 +1,67 @@
+# ── 환경변수/시크릿 ──
+.env
+.env.local
+.env.production
+.env.staging
+.env.*.local
+*.secret
+
+# ── 인증서/키 ──
+*.pem
+*.key
+*.crt
+*.cer
+*.p12
+*.pfx
+certs/
+
+# ── DB ──
+*.db
+*.db.enc
+*.sqlite
+*.sqlite3
+
+# ── 로그 ──
+*.log
+*.log.[0-9]*
+
+# ── Python ──
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+*.egg-info/
+
+# ── Node/Next.js ──
+node_modules/
+.next/
+out/
+.turbo/
+*.tsbuildinfo
+
+# ── IDE/OS ──
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
+
+# ── 빌드/테스트 ──
+coverage/
+.pytest_cache/
+.mypy_cache/
+playwright-report/
+test-results/
+*.bak
+*.tmp
+dist/
+
+# ── AI 에이전트 ──
+.claude/worktrees/
+.gemini/
+.agent/
+
+# ── 백업/스토리지 ──
+storage/
+data/
+!src/backend/data/__init__.py

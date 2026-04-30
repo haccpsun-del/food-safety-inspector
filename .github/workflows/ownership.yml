@@ -1,0 +1,72 @@
+name: Ownership Check
+
+on:
+  pull_request:
+
+jobs:
+  ownership:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: $${{ !github.event.pull_request.draft }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Resolve changed files + matching owners
+        env:
+          BASE_SHA: $${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: $${{ github.event.pull_request.head.sha }}
+        run: |
+          python - <<'PY'
+          import fnmatch, os, re, subprocess, sys
+          base = os.environ["BASE_SHA"]
+          head = os.environ["HEAD_SHA"]
+          diff = subprocess.check_output(
+              ["git", "diff", "--name-only", f"{base}..{head}"], text=True
+          ).splitlines()
+          codeowners = ".ai-sync/CODEOWNERS.md"
+          if not os.path.exists(codeowners):
+              print("no CODEOWNERS.md — skipping ownership check")
+              sys.exit(0)
+
+          rules = []
+          for line in open(codeowners, encoding="utf-8", errors="ignore"):
+              line = line.strip()
+              if not line.startswith("|") or line.startswith("|-") or "---" in line:
+                  continue
+              cells = [c.strip() for c in line.strip("|").split("|")]
+              if len(cells) >= 2 and cells[0] and cells[1] and cells[0].lower() not in {"glob", "path"}:
+                  rules.append((cells[0], cells[1]))
+
+          def score(glob: str) -> int:
+              return sum(len(p) for p in re.split(r"[\\/]", glob) if "*" not in p and "?" not in p)
+
+          seen_owners = set()
+          orphans = []
+          for f in diff:
+              cands = []
+              norm = f.replace("\\", "/")
+              for g, a in rules:
+                  gg = g.replace("\\", "/")
+                  if fnmatch.fnmatch(norm, gg) or fnmatch.fnmatch(norm, gg.rstrip("/") + "/**"):
+                      cands.append((score(gg), g, a))
+              if not cands:
+                  orphans.append(f)
+                  continue
+              cands.sort(reverse=True)
+              seen_owners.add(cands[0][2])
+
+          if orphans:
+              print("::warning::Files with no CODEOWNERS match (consider adding a rule):")
+              for f in orphans:
+                  print(f"  {f}")
+          if len(seen_owners) > 1:
+              print(f"::notice::PR spans multiple owners: {sorted(seen_owners)}")
+          print(f"owners={sorted(seen_owners)}  orphans={len(orphans)}")
+          PY

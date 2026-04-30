@@ -1,0 +1,21 @@
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.15.4
+    hooks:
+      - id: ruff
+        args: [--fix]
+        files: ^src/backend/
+        types_or: [python, pyi]
+      - id: ruff-format
+        files: ^src/backend/
+        types_or: [python, pyi]
+
+  # 파일 소유권 위반 탐지 (CURRENT_AGENT 환경변수 설정 시 활성화)
+  - repo: local
+    hooks:
+      - id: check-ownership
+        name: Check file ownership (CODEOWNERS)
+        entry: python scripts/check_ownership.py
+        language: python
+        always_run: true
+        pass_filenames: false

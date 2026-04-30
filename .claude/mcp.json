@@ -1,0 +1,18 @@
+{
+  "$schema": "https://claude.com/schemas/claude-code-mcp.json",
+  "mcpServers": {
+    "filesystem": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-filesystem", "./src"]
+    },
+    "korean-law": {
+      "type": "stdio",
+      "command": "npx",
+      "args": ["-y", "korean-law-mcp"],
+      "env": {
+        "LAW_OC": "${LAW_OC}"
+      }
+    }
+  }
+}

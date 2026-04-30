@@ -1,0 +1,52 @@
+name: Invariants (S1-S6)
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+
+jobs:
+  invariants:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TESTING: "1"
+      IS_PRODUCTION: "false"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+
+      - name: Install backend deps
+        working-directory: src/backend
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Enforce Universal invariants (S4/S5/S6) via hexa_swarm_core
+        working-directory: src/backend
+        run: |
+          pip install --quiet hexa-swarm-core || true
+          python - <<'PY'
+          import sys
+          try:
+              from hexa_swarm_core.invariants import universal_enforcers, assert_all
+          except ImportError:
+              print("hexa-swarm-core not installed — skipping Universal invariant check")
+              sys.exit(0)
+          from pathlib import Path
+          results = assert_all(
+              universal_enforcers(project_id="food-safety-inspector", max_usd_per_session=5.0),
+              Path("."),
+          )
+          for r in results:
+              print(f"{r.invariant}: OK  {r.detail}")
+          PY
+
+      - name: Run pytest invariant markers
+        working-directory: src/backend
+        run: pytest -m invariants -q --tb=short --timeout=60

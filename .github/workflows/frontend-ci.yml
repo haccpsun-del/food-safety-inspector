@@ -1,0 +1,70 @@
+name: Frontend CI
+
+on:
+  push:
+    paths:
+      - "app/**"
+      - "src/frontend/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "package-lock.json"
+      - ".github/workflows/frontend-ci.yml"
+  pull_request:
+    paths:
+      - "app/**"
+      - "src/frontend/**"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "package-lock.json"
+
+jobs:
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Detect package manager
+        id: pm
+        run: |
+          if [ -f pnpm-lock.yaml ]; then echo "pm=pnpm" >> "$GITHUB_OUTPUT";
+          elif [ -f yarn.lock ]; then echo "pm=yarn" >> "$GITHUB_OUTPUT";
+          else echo "pm=npm" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Set up Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: $${{ steps.pm.outputs.pm }}
+
+      - name: Install deps
+        run: |
+          case "$${{ steps.pm.outputs.pm }}" in
+            pnpm) corepack enable && pnpm install --frozen-lockfile ;;
+            yarn) corepack enable && yarn install --immutable ;;
+            npm)  npm ci || npm install ;;
+          esac
+
+      - name: Lint
+        run: |
+          case "$${{ steps.pm.outputs.pm }}" in
+            pnpm) pnpm run lint ;;
+            yarn) yarn lint ;;
+            npm)  npm run lint --if-present ;;
+          esac
+
+      - name: Type check
+        run: |
+          case "$${{ steps.pm.outputs.pm }}" in
+            pnpm) pnpm exec tsc --noEmit ;;
+            yarn) yarn tsc --noEmit ;;
+            npm)  npx --yes tsc --noEmit ;;
+          esac
+
+      - name: Test
+        run: |
+          case "$${{ steps.pm.outputs.pm }}" in
+            pnpm) pnpm test -- --run || pnpm test ;;
+            yarn) yarn test --run || yarn test ;;
+            npm)  npm test ;;
+          esac
